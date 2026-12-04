@@ -38,6 +38,15 @@ const fetchBanksSchema = z.object({
   password: z.string().min(1),
 });
 
+const loginGuardSchema = z.object({
+  clientId: z.string().min(1).max(100),
+  username: z.string().min(1).max(255),
+});
+
+const loginResultSchema = loginGuardSchema.extend({
+  outcome: z.enum(["success", "rejected"]),
+});
+
 function getUserId(req: Request): string {
   if (!req.user) throw new AppError(401, "UNAUTHORIZED", "Not authenticated");
   return req.user.sub;
@@ -73,6 +82,43 @@ export const accountsController = {
     if (!id) throw new AppError(400, "MISSING_PARAM", "Account ID is required");
     const account = await accountsService.getOwnAccount(getUserId(req), id);
     sendSuccess(res, account);
+  },
+
+  /**
+   * POST /api/v1/accounts/login-guard
+   * Called by the browser before a direct MeroShare login. 423 if locked.
+   */
+  async loginGuard(req: Request, res: Response): Promise<void> {
+    const parsed = loginGuardSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, "VALIDATION_ERROR", parsed.error.issues.map((e: any) => e.message).join(", "));
+      return;
+    }
+    await accountsService.checkLoginAllowed(
+      getUserId(req),
+      parsed.data.clientId,
+      parsed.data.username,
+    );
+    sendSuccess(res, { allowed: true });
+  },
+
+  /**
+   * POST /api/v1/accounts/login-result
+   * Called by the browser after a direct MeroShare login attempt.
+   */
+  async loginResult(req: Request, res: Response): Promise<void> {
+    const parsed = loginResultSchema.safeParse(req.body);
+    if (!parsed.success) {
+      sendError(res, 400, "VALIDATION_ERROR", parsed.error.issues.map((e: any) => e.message).join(", "));
+      return;
+    }
+    const result = await accountsService.recordLoginResult(
+      getUserId(req),
+      parsed.data.clientId,
+      parsed.data.username,
+      parsed.data.outcome,
+    );
+    sendSuccess(res, result);
   },
 
   /**

@@ -1,5 +1,7 @@
 import axios from 'axios'
 import type { AxiosInstance } from 'axios'
+import { apiClient, getAccessToken } from '#/shared/lib/axios'
+import { queryClient } from '#/integrations/tanstack-query/root-provider'
 
 const MEROSHARE_BASE = 'https://webbackend.cdsc.com.np/api'
 const REQUEST_TIMEOUT = 30_000
@@ -175,6 +177,66 @@ interface TokenCacheEntry {
 // Global cache to persist across component re-renders
 const authCache = new Map<string, TokenCacheEntry>()
 
+export class MeroShareLoginLockedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'MeroShareLoginLockedError'
+  }
+}
+
+// Browser logins go straight to MeroShare, so the backend can't see them.
+// For logged-in users we tell it about every login attempt so wrong-password
+// attempts are counted per MeroShare account and the account is locked
+// (no more login requests) once the limit is reached. Guest/local mode has
+// no backend and is not tracked.
+
+/** Ask the backend whether this account may log in. Throws if it is locked. */
+async function assertLoginAllowed(
+  clientId: string | number,
+  username: string,
+): Promise<void> {
+  if (!getAccessToken()) return
+  try {
+    await apiClient.post('/accounts/login-guard', {
+      clientId: String(clientId),
+      username,
+    })
+  } catch (error: any) {
+    if (error?.response?.status === 423) {
+      throw new MeroShareLoginLockedError(
+        error.response.data?.error?.message ??
+          `Login is locked for ${username}. Unlock the account or change its password to continue.`,
+      )
+    }
+    // Backend unreachable or any other error: don't block the login.
+    console.warn('[Meroshare] login guard check failed, continuing', error)
+  }
+}
+
+/** Tell the backend how the login attempt ended. Never throws. */
+function reportLoginResult(
+  clientId: string | number,
+  username: string,
+  outcome: 'success' | 'rejected',
+): void {
+  if (!getAccessToken()) return
+  apiClient
+    .post('/accounts/login-result', {
+      clientId: String(clientId),
+      username,
+      outcome,
+    })
+    .then((res) => {
+      // Refresh the accounts list so the "Login Locked" badge shows up. Only
+      // on the transition to locked: refetching on every rejection would make
+      // the accounts page re-test (and re-fail) its accounts in a loop.
+      if (res.data?.data?.loginLocked) {
+        void queryClient.invalidateQueries({ queryKey: ['accounts'] })
+      }
+    })
+    .catch((e) => console.warn('[Meroshare] failed to report login result', e))
+}
+
 export class MeroShareBrowserClient {
   private readonly http: AxiosInstance
   private currentToken: string | null = null
@@ -227,11 +289,27 @@ export class MeroShareBrowserClient {
       )
     }
 
-    const response = await this.http.post<MeroShareAuthResponse>('/meroShare/auth/', {
-      clientId: Number(clientId),
-      username,
-      password,
-    })
+    await assertLoginAllowed(clientId, username)
+
+    let response
+    try {
+      response = await this.http.post<MeroShareAuthResponse>('/meroShare/auth/', {
+        clientId: Number(clientId),
+        username,
+        password,
+      })
+    } catch (error: any) {
+      // Only a credentials rejection counts; timeouts, network errors and
+      // 5xx responses say nothing about the password.
+      const status = error?.response?.status
+      if (status === 400 || status === 401 || status === 403) {
+        reportLoginResult(clientId, username, 'rejected')
+      }
+      throw error
+    }
+
+    // MeroShare accepted the credentials (even if the password is expired).
+    reportLoginResult(clientId, username, 'success')
 
     const token = (
       response.headers['authorization'] as string | undefined

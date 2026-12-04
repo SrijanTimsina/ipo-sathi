@@ -1,7 +1,10 @@
 import { accountsRepo } from "./accounts.repo.js";
 import { AppError } from "../../shared/middleware/errorHandler.js";
 import { encrypt, decrypt } from "../../shared/utils/crypto.js";
-import { MeroShareClient } from "../ipo/ipo.meroshare.client.js";
+import {
+  MeroShareClient,
+  MAX_FAILED_LOGIN_ATTEMPTS,
+} from "../ipo/ipo.meroshare.client.js";
 import type { SelectBrokerAccount } from "./accounts.schema.js";
 import type { PaginationParams, PaginatedResult } from "../users/users.repo.js";
 
@@ -335,6 +338,59 @@ export const accountsService = {
       loginLocked: false,
     });
     return this.getOwnAccount(userId, accountId);
+  },
+
+  /**
+   * Browser-side MeroShare logins: called before the browser sends a login
+   * request. Throws 423 if the account is locked. Accounts we don't know yet
+   * (e.g. being added) are not tracked and always allowed.
+   */
+  async checkLoginAllowed(
+    userId: string,
+    clientId: string,
+    username: string,
+  ): Promise<void> {
+    const account = await accountsRepo.findDuplicate(userId, clientId, username);
+    if (account?.loginLocked) {
+      throw new AppError(
+        423,
+        "LOGIN_LOCKED",
+        `Login is locked for ${username} after ${MAX_FAILED_LOGIN_ATTEMPTS} failed attempts. Unlock the account or change its password to continue.`,
+      );
+    }
+  },
+
+  /**
+   * Browser-side MeroShare logins: called after the browser's login attempt.
+   * "rejected" = MeroShare refused the credentials (counts toward the lock);
+   * "success" = login worked (clears the counter).
+   */
+  async recordLoginResult(
+    userId: string,
+    clientId: string,
+    username: string,
+    outcome: "success" | "rejected",
+  ): Promise<{ failedLoginAttempts: number; loginLocked: boolean }> {
+    const account = await accountsRepo.findDuplicate(userId, clientId, username);
+    if (!account) return { failedLoginAttempts: 0, loginLocked: false };
+    if (outcome === "success") {
+      await accountsRepo.resetFailedLogins(account.id);
+      return { failedLoginAttempts: 0, loginLocked: false };
+    }
+    if (account.loginLocked) {
+      return {
+        failedLoginAttempts: account.failedLoginAttempts,
+        loginLocked: true,
+      };
+    }
+    const updated = await accountsRepo.recordFailedLogin(
+      account.id,
+      MAX_FAILED_LOGIN_ATTEMPTS,
+    );
+    return {
+      failedLoginAttempts: updated?.failedLoginAttempts ?? 0,
+      loginLocked: updated?.loginLocked ?? false,
+    };
   },
 
   /**
