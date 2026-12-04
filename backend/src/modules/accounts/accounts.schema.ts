@@ -34,6 +34,12 @@ export const brokerAccounts = pgTable("broker_accounts", {
   autoApply: boolean("auto_apply").notNull().default(true),
   autoReApply: boolean("auto_reapply").notNull().default(true),
   autoUpdatePassword: boolean("auto_update_password").notNull().default(true),
+  // Consecutive failed MeroShare logins. MeroShare locks an account after
+  // repeated wrong passwords, so we stop sending login requests once we reach
+  // MAX_FAILED_LOGIN_ATTEMPTS and set loginLocked until the user unlocks the
+  // account manually or changes its password.
+  failedLoginAttempts: integer("failed_login_attempts").notNull().default(0),
+  loginLocked: boolean("login_locked").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });

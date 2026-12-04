@@ -1,4 +1,4 @@
-import { eq, and, count, sql } from "drizzle-orm";
+import { eq, and, or, gt, count, sql } from "drizzle-orm";
 import { db } from "../../shared/db/index.js";
 import { brokerAccounts } from "./accounts.schema.js";
 import type {
@@ -101,6 +101,41 @@ export const accountsRepo = {
       .where(eq(brokerAccounts.id, id))
       .returning();
     return result[0];
+  },
+
+  /**
+   * Atomically record one failed MeroShare login. Locks the account once the
+   * counter reaches `maxAttempts`.
+   */
+  async recordFailedLogin(
+    id: string,
+    maxAttempts: number,
+  ): Promise<SelectBrokerAccount | undefined> {
+    const result = await db
+      .update(brokerAccounts)
+      .set({
+        failedLoginAttempts: sql`${brokerAccounts.failedLoginAttempts} + 1`,
+        loginLocked: sql`${brokerAccounts.failedLoginAttempts} + 1 >= ${maxAttempts}`,
+        updatedAt: sql`now()`,
+      })
+      .where(eq(brokerAccounts.id, id))
+      .returning();
+    return result[0];
+  },
+
+  async resetFailedLogins(id: string): Promise<void> {
+    await db
+      .update(brokerAccounts)
+      .set({ failedLoginAttempts: 0, loginLocked: false, updatedAt: sql`now()` })
+      .where(
+        and(
+          eq(brokerAccounts.id, id),
+          or(
+            gt(brokerAccounts.failedLoginAttempts, 0),
+            eq(brokerAccounts.loginLocked, true),
+          ),
+        ),
+      );
   },
 
   async delete(id: string): Promise<boolean> {

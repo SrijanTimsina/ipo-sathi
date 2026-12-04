@@ -76,6 +76,16 @@ export const accountsController = {
   },
 
   /**
+   * POST /api/v1/accounts/:id/unlock
+   */
+  async unlock(req: Request, res: Response): Promise<void> {
+    const id = req.params.id as string;
+    if (!id) throw new AppError(400, "MISSING_PARAM", "Account ID is required");
+    const account = await accountsService.unlockAccount(getUserId(req), id);
+    sendSuccess(res, account);
+  },
+
+  /**
    * POST /api/v1/accounts
    */
   async create(req: Request, res: Response): Promise<void> {

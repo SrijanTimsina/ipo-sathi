@@ -2,6 +2,7 @@ import fs from "fs";
 import path from "path";
 import axios, { type AxiosInstance } from "axios";
 import type { DecryptedAccount } from "../accounts/accounts.service.js";
+import { accountsRepo } from "../accounts/accounts.repo.js";
 
 const MEROSHARE_BASE = "https://webbackend.cdsc.com.np/api";
 
@@ -51,6 +52,18 @@ export class MeroShareAuthError extends Error {
     this.name = "MeroShareAuthError";
     this.authResponse = authResponse;
     this.token = token;
+  }
+}
+
+/** Stop sending login requests after this many consecutive wrong-password failures. */
+export const MAX_FAILED_LOGIN_ATTEMPTS = 5;
+
+export class MeroShareLoginLockedError extends Error {
+  constructor(username: string) {
+    super(
+      `Login is locked for ${username} after ${MAX_FAILED_LOGIN_ATTEMPTS} failed attempts. Unlock the account or change its password to continue.`,
+    );
+    this.name = "MeroShareLoginLockedError";
   }
 }
 
@@ -322,6 +335,9 @@ export class MeroShareClient {
   async authenticate(
     account: DecryptedAccount,
     force: boolean = false,
+    // Set when verifying a new password: a locked account must still be able
+    // to try the new credentials, which then clears the lock.
+    ignoreLock: boolean = false,
   ): Promise<string> {
     this.currentAccount = account;
 
@@ -332,11 +348,43 @@ export class MeroShareClient {
       }
     }
 
-    const response = await this.http.post<unknown>("/meroShare/auth/", {
-      clientId: Number(account.clientId),
-      username: account.username,
-      password: account.password,
-    });
+    // Read the lock from the DB (not the in-memory account) so a lock set by
+    // another request or run is respected.
+    if (account.id && !ignoreLock) {
+      const stored = await accountsRepo.findById(account.id);
+      if (stored?.loginLocked) {
+        throw new MeroShareLoginLockedError(account.username);
+      }
+    }
+
+    let response;
+    try {
+      response = await this.http.post<unknown>("/meroShare/auth/", {
+        clientId: Number(account.clientId),
+        username: account.username,
+        password: account.password,
+      });
+    } catch (error: any) {
+      // Only a credentials rejection counts; timeouts, network errors and
+      // 5xx responses say nothing about the password.
+      const status = error?.response?.status;
+      if (account.id && (status === 400 || status === 401 || status === 403)) {
+        try {
+          const updated = await accountsRepo.recordFailedLogin(
+            account.id,
+            MAX_FAILED_LOGIN_ATTEMPTS,
+          );
+          if (updated?.loginLocked) {
+            console.warn(
+              `[Meroshare] Login locked for ${account.username} after ${updated.failedLoginAttempts} failed attempts`,
+            );
+          }
+        } catch (dbError) {
+          console.error("[Meroshare] Failed to record failed login", dbError);
+        }
+      }
+      throw error;
+    }
 
     const token = (
       response.headers["authorization"] as string | undefined
@@ -358,6 +406,9 @@ export class MeroShareClient {
     }
 
     if (account.id) {
+      // A successful login means MeroShare's own counter is back to zero too,
+      // so ours mirrors it (no-op when already zero).
+      await accountsRepo.resetFailedLogins(account.id).catch(() => {});
       authCache.set(account.id, {
         token,
         expiresAt: Date.now() + 5 * 60 * 1000,

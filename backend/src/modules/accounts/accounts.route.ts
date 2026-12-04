@@ -11,6 +11,7 @@ router.get("/", asyncHandler(accountsController.list));
 router.get("/:id", asyncHandler(accountsController.getById));
 router.post("/", asyncHandler(accountsController.create));
 router.put("/:id", asyncHandler(accountsController.update));
+router.post("/:id/unlock", asyncHandler(accountsController.unlock));
 router.delete("/:id", asyncHandler(accountsController.delete));
 
 router.post("/meroshare/banks", asyncHandler(accountsController.fetchMeroshareBanks));

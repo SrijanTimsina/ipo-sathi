@@ -51,6 +51,8 @@ export interface DecryptedAccount {
   name: string | null;
   demat: string | null;
   clientCode: string | null;
+  failedLoginAttempts: number;
+  loginLocked: boolean;
 }
 
 export function generateNextPassword(userName: string, currentPassword?: string): string {
@@ -101,6 +103,8 @@ function toDecrypted(account: SelectBrokerAccount): DecryptedAccount {
     name: account.name,
     demat: account.demat,
     clientCode: account.clientCode,
+    failedLoginAttempts: account.failedLoginAttempts,
+    loginLocked: account.loginLocked,
   };
 }
 
@@ -171,6 +175,8 @@ export const accountsService = {
         name: null,
         demat: null,
         clientCode: null,
+        failedLoginAttempts: 0,
+        loginLocked: false,
         bankId: null,
       });
     } catch (error: any) {
@@ -269,8 +275,10 @@ export const accountsService = {
           name: account.name,
           demat: account.demat,
           clientCode: account.clientCode,
+          failedLoginAttempts: account.failedLoginAttempts,
+          loginLocked: account.loginLocked,
           bankId: account.bankId,
-        }, true);
+        }, true, !!input.password);
       } catch (error: any) {
         throw new AppError(
           400,
@@ -302,6 +310,8 @@ export const accountsService = {
       name: updatedName,
       demat: updatedDemat,
       clientCode: updatedClientCode,
+      // A new password starts a fresh attempt count and lifts the lock.
+      ...(input.password && { failedLoginAttempts: 0, loginLocked: false }),
     };
 
     const updated = await accountsRepo.update(accountId, updateData);
@@ -309,6 +319,22 @@ export const accountsService = {
       throw new AppError(404, "ACCOUNT_NOT_FOUND", "Broker account not found");
     }
     return toDecrypted(updated);
+  },
+
+  /**
+   * Manually unlock an account (e.g. after unlocking it on MeroShare itself)
+   * and reset its failed-attempt counter — enforces ownership.
+   */
+  async unlockAccount(
+    userId: string,
+    accountId: string,
+  ): Promise<DecryptedAccount> {
+    await this.getOwnAccount(userId, accountId);
+    await accountsRepo.update(accountId, {
+      failedLoginAttempts: 0,
+      loginLocked: false,
+    });
+    return this.getOwnAccount(userId, accountId);
   },
 
   /**
@@ -384,6 +410,8 @@ export const accountsService = {
         name: null,
         demat: null,
         clientCode: null,
+        failedLoginAttempts: 0,
+        loginLocked: false,
         bankId: null,
       });
       const banks = await client.getBankList(token);
