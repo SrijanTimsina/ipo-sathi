@@ -54,6 +54,11 @@ export const accountsRequests = {
     return res.data.data;
   },
 
+  async unlock(id: string): Promise<BrokerAccount> {
+    const res = await apiClient.post<ApiSuccess<BrokerAccount>>(`/accounts/${id}/unlock`);
+    return res.data.data;
+  },
+
   async delete(id: string): Promise<void> {
     await apiClient.delete(`/accounts/${id}`);
   },

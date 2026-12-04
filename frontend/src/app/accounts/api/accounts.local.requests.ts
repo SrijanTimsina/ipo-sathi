@@ -137,6 +137,13 @@ export const localAccountsRequests = {
     return localStore.updateAccount(id, updatePayload)
   },
 
+  // Local (guest) accounts have no server-side login lock.
+  async unlock(id: string): Promise<BrokerAccount> {
+    const account = localStore.getAccount(id)
+    if (!account) throw new Error('Account not found in local storage')
+    return account
+  },
+
   async delete(id: string): Promise<void> {
     localStore.deleteAccount(id)
   },

@@ -57,6 +57,9 @@ export interface BrokerAccount {
   isActive: boolean
   autoApply: boolean
   autoReApply: boolean
+  // Set by the backend; absent for local (guest) accounts.
+  failedLoginAttempts?: number
+  loginLocked?: boolean
   createdAt: string
   updatedAt: string
 }

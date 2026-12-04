@@ -10,6 +10,7 @@ import { AppLayout } from '#/shared/components/AppLayout'
 import {
   useAccount,
   useUpdateAccount,
+  useUnlockAccount,
   useAccountBanks,
 } from '#/app/accounts/api/accounts.queries'
 import { useCapitals } from '#/app/ipo/api/ipo.queries'
@@ -92,6 +93,10 @@ function EditAccountContent() {
   const { isAuthenticated } = useAuth()
   const { data: account, isLoading, isError, refetch } = useAccount(id)
   const updateAccount = useUpdateAccount()
+  const unlockAccount = useUnlockAccount({
+    onSuccess: () => toast.success('Login unlocked. Automation will try this account again.'),
+    onError: () => toast.error('Failed to unlock account'),
+  })
   const { data: capitals } = useCapitals()
   const { data: banks } = useAccountBanks(id)
   const [testStatus, setTestStatus] = useState<{
@@ -291,6 +296,25 @@ function EditAccountContent() {
         ) : null}
         </div>
       </div>
+
+      {isAuthenticated && account.loginLocked && (
+        <div className="flex items-center justify-between gap-3 rounded-md border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-500">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            Login locked after {account.failedLoginAttempts ?? 5} failed attempts. No more
+            login requests are sent until you unlock it or change the password.
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={unlockAccount.isPending}
+            onClick={() => unlockAccount.mutate(account.id)}
+          >
+            Unlock Login
+          </Button>
+        </div>
+      )}
 
       <Card>
         <CardContent>

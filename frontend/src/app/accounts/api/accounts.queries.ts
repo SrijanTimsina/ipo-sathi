@@ -114,6 +114,28 @@ export function useUpdateAccount(options?: {
   })
 }
 
+export function useUnlockAccount(options?: {
+  onSuccess?: () => void
+  onError?: (error: Error) => void
+}) {
+  const queryClient = useQueryClient()
+  const { isAuthenticated, user } = useAuth()
+  const userId = user?.id || 'guest'
+  const requests = isAuthenticated ? accountsRequests : localAccountsRequests
+
+  return useMutation({
+    mutationFn: (id: string) => requests.unlock(id),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: accountsQueryKeys.all(userId) })
+      if (isAuthenticated) void refreshStore(userId)
+      options?.onSuccess?.()
+    },
+    onError: (error: Error) => {
+      options?.onError?.(error)
+    },
+  })
+}
+
 export function useDeleteAccount() {
   const queryClient = useQueryClient()
   const { isAuthenticated, user } = useAuth()

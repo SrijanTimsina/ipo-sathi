@@ -5,6 +5,7 @@ import { AppLayout } from '#/shared/components/AppLayout'
 import {
   useAccounts,
   useDeleteAccount,
+  useUnlockAccount,
   useUpdateAccount,
 } from '#/app/accounts/api/accounts.queries'
 import { useAuth } from '#/shared/hooks/useAuth'
@@ -39,7 +40,7 @@ import {
   DropdownMenuTrigger,
 } from '#/components/ui/dropdown-menu'
 import { toast } from 'sonner'
-import { Plus, Pencil, Trash2, Wallet, Download, MoreVertical, AlertCircle, Key, ExternalLink } from 'lucide-react'
+import { Plus, Pencil, Trash2, Wallet, Download, MoreVertical, AlertCircle, Key, ExternalLink, Lock, LockOpen } from 'lucide-react'
 import type { BrokerAccount } from '#/shared/types/api'
 import { MeroShareBrowserClient, MeroShareAuthError } from '#/app/ipo/api/ipo.meroshare-client'
 import type { MeroShareAuthResponse } from '#/app/ipo/api/ipo.meroshare-client'
@@ -151,6 +152,11 @@ function AccountsContent() {
   const updateAccountMutation = useUpdateAccount({
     onSuccess: () => toast.success('Account preferences updated'),
     onError: () => toast.error('Failed to update account'),
+  })
+
+  const unlockAccountMutation = useUnlockAccount({
+    onSuccess: () => toast.success('Login unlocked. Automation will try this account again.'),
+    onError: () => toast.error('Failed to unlock account'),
   })
 
   async function handleDelete(): Promise<void> {
@@ -336,7 +342,16 @@ function AccountsContent() {
                   <DropdownMenuSeparator />
                 </>
               )}
-              <DropdownMenuItem asChild>
+{isAuthenticated && info.row.original.loginLocked && (
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => unlockAccountMutation.mutate(info.row.original.id)}
+                  disabled={unlockAccountMutation.isPending}
+                >
+                  <LockOpen className="h-4 w-4 mr-2" /> Unlock Login
+                </DropdownMenuItem>
+              )}
+                            <DropdownMenuItem asChild>
                 <Link
                   to="/accounts/$id"
                   params={{ id: info.row.original.id }}
@@ -581,7 +596,16 @@ function AccountsContent() {
                                 <DropdownMenuSeparator />
                               </>
                             )}
-                            <DropdownMenuItem asChild>
+                            {isAuthenticated && row.original.loginLocked && (
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => unlockAccountMutation.mutate(row.original.id)}
+                  disabled={unlockAccountMutation.isPending}
+                >
+                  <LockOpen className="h-4 w-4 mr-2" /> Unlock Login
+                </DropdownMenuItem>
+              )}
+                                          <DropdownMenuItem asChild>
                               <Link
                                 to="/accounts/$id"
                                 params={{ id: row.original.id }}
@@ -788,6 +812,16 @@ function AccountStatusBadges({ account }: { account: BrokerAccount }) {
       ) : (
         <Badge variant="secondary" className="bg-zinc-500/10 text-zinc-500">
           Inactive
+        </Badge>
+      )}
+      {account.loginLocked && (
+        <Badge
+          variant="secondary"
+          className="bg-red-500/10 text-red-500"
+          title="Too many failed MeroShare logins. Unlock it once you've fixed the password, or change the password."
+        >
+          <Lock className="h-3 w-3 mr-1" />
+          Login Locked
         </Badge>
       )}
       {account.autoApply && (
