@@ -9,28 +9,23 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SettingsRouteImport } from './routes/settings'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as DashboardRouteImport } from './routes/dashboard'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as PortfolioIndexRouteImport } from './routes/portfolio/index'
-import { Route as IpoIndexRouteImport } from './routes/ipo/index'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as LoginRouteImport } from './routes/login'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as AccountsIndexRouteImport } from './routes/accounts/index'
-import { Route as IpoStatusRouteImport } from './routes/ipo/status'
-import { Route as IpoResultsRouteImport } from './routes/ipo/results'
-import { Route as IpoApplyRouteImport } from './routes/ipo/apply'
-import { Route as AccountsNewRouteImport } from './routes/accounts/new'
 import { Route as AccountsIdRouteImport } from './routes/accounts/$id'
+import { Route as AccountsNewRouteImport } from './routes/accounts/new'
+import { Route as IpoIndexRouteImport } from './routes/ipo/index'
+import { Route as IpoApplyRouteImport } from './routes/ipo/apply'
+import { Route as IpoResultsRouteImport } from './routes/ipo/results'
+import { Route as IpoStatusRouteImport } from './routes/ipo/status'
+import { Route as PortfolioIndexRouteImport } from './routes/portfolio/index'
 import { Route as AdminUsersIndexRouteImport } from './routes/admin/users/index'
 
-const SettingsRoute = SettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DashboardRoute = DashboardRouteImport.update({
@@ -38,19 +33,14 @@ const DashboardRoute = DashboardRouteImport.update({
   path: '/dashboard',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PortfolioIndexRoute = PortfolioIndexRouteImport.update({
-  id: '/portfolio/',
-  path: '/portfolio/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IpoIndexRoute = IpoIndexRouteImport.update({
-  id: '/ipo/',
-  path: '/ipo/',
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountsIndexRoute = AccountsIndexRouteImport.update({
@@ -58,19 +48,9 @@ const AccountsIndexRoute = AccountsIndexRouteImport.update({
   path: '/accounts/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IpoStatusRoute = IpoStatusRouteImport.update({
-  id: '/ipo/status',
-  path: '/ipo/status',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IpoResultsRoute = IpoResultsRouteImport.update({
-  id: '/ipo/results',
-  path: '/ipo/results',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const IpoApplyRoute = IpoApplyRouteImport.update({
-  id: '/ipo/apply',
-  path: '/ipo/apply',
+const AccountsIdRoute = AccountsIdRouteImport.update({
+  id: '/accounts/$id',
+  path: '/accounts/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AccountsNewRoute = AccountsNewRouteImport.update({
@@ -78,9 +58,29 @@ const AccountsNewRoute = AccountsNewRouteImport.update({
   path: '/accounts/new',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AccountsIdRoute = AccountsIdRouteImport.update({
-  id: '/accounts/$id',
-  path: '/accounts/$id',
+const IpoIndexRoute = IpoIndexRouteImport.update({
+  id: '/ipo/',
+  path: '/ipo/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IpoApplyRoute = IpoApplyRouteImport.update({
+  id: '/ipo/apply',
+  path: '/ipo/apply',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IpoResultsRoute = IpoResultsRouteImport.update({
+  id: '/ipo/results',
+  path: '/ipo/results',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const IpoStatusRoute = IpoStatusRouteImport.update({
+  id: '/ipo/status',
+  path: '/ipo/status',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortfolioIndexRoute = PortfolioIndexRouteImport.update({
+  id: '/portfolio/',
+  path: '/portfolio/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminUsersIndexRoute = AdminUsersIndexRouteImport.update({
@@ -201,18 +201,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/settings': {
-      id: '/settings'
-      path: '/settings'
-      fullPath: '/settings'
-      preLoaderRoute: typeof SettingsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/dashboard': {
@@ -222,25 +215,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/portfolio/': {
-      id: '/portfolio/'
-      path: '/portfolio'
-      fullPath: '/portfolio/'
-      preLoaderRoute: typeof PortfolioIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ipo/': {
-      id: '/ipo/'
-      path: '/ipo'
-      fullPath: '/ipo/'
-      preLoaderRoute: typeof IpoIndexRouteImport
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/accounts/': {
@@ -250,25 +236,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/ipo/status': {
-      id: '/ipo/status'
-      path: '/ipo/status'
-      fullPath: '/ipo/status'
-      preLoaderRoute: typeof IpoStatusRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ipo/results': {
-      id: '/ipo/results'
-      path: '/ipo/results'
-      fullPath: '/ipo/results'
-      preLoaderRoute: typeof IpoResultsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/ipo/apply': {
-      id: '/ipo/apply'
-      path: '/ipo/apply'
-      fullPath: '/ipo/apply'
-      preLoaderRoute: typeof IpoApplyRouteImport
+    '/accounts/$id': {
+      id: '/accounts/$id'
+      path: '/accounts/$id'
+      fullPath: '/accounts/$id'
+      preLoaderRoute: typeof AccountsIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/accounts/new': {
@@ -278,11 +250,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AccountsNewRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/accounts/$id': {
-      id: '/accounts/$id'
-      path: '/accounts/$id'
-      fullPath: '/accounts/$id'
-      preLoaderRoute: typeof AccountsIdRouteImport
+    '/ipo/': {
+      id: '/ipo/'
+      path: '/ipo'
+      fullPath: '/ipo/'
+      preLoaderRoute: typeof IpoIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ipo/apply': {
+      id: '/ipo/apply'
+      path: '/ipo/apply'
+      fullPath: '/ipo/apply'
+      preLoaderRoute: typeof IpoApplyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ipo/results': {
+      id: '/ipo/results'
+      path: '/ipo/results'
+      fullPath: '/ipo/results'
+      preLoaderRoute: typeof IpoResultsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ipo/status': {
+      id: '/ipo/status'
+      path: '/ipo/status'
+      fullPath: '/ipo/status'
+      preLoaderRoute: typeof IpoStatusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/portfolio/': {
+      id: '/portfolio/'
+      path: '/portfolio'
+      fullPath: '/portfolio/'
+      preLoaderRoute: typeof PortfolioIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/users/': {
