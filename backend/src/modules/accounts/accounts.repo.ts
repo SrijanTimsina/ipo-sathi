@@ -1,6 +1,7 @@
 import { eq, and, or, gt, count, sql } from "drizzle-orm";
 import { db } from "../../shared/db/index.js";
 import { brokerAccounts } from "./accounts.schema.js";
+import { users } from "../users/users.schema.js";
 import type {
   SelectBrokerAccount,
   InsertBrokerAccount,
@@ -71,17 +72,28 @@ export const accountsRepo = {
   },
 
   async findActiveByUserId(userId: string): Promise<SelectBrokerAccount[]> {
-    return db
-      .select()
+    const rows = await db
+      .select({ account: brokerAccounts })
       .from(brokerAccounts)
-      .where(and(eq(brokerAccounts.userId, userId), eq(brokerAccounts.isActive, true)));
+      .innerJoin(users, eq(brokerAccounts.userId, users.id))
+      .where(
+        and(
+          eq(brokerAccounts.userId, userId),
+          eq(brokerAccounts.isActive, true),
+          eq(users.isActive, true),
+        ),
+      );
+    return rows.map((r) => r.account);
   },
 
+  // Only accounts whose owner user is also active (disabled users are skipped)
   async findAllActive(): Promise<SelectBrokerAccount[]> {
-    return db
-      .select()
+    const rows = await db
+      .select({ account: brokerAccounts })
       .from(brokerAccounts)
-      .where(eq(brokerAccounts.isActive, true));
+      .innerJoin(users, eq(brokerAccounts.userId, users.id))
+      .where(and(eq(brokerAccounts.isActive, true), eq(users.isActive, true)));
+    return rows.map((r) => r.account);
   },
 
   async create(input: InsertBrokerAccount): Promise<SelectBrokerAccount> {
